@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mock Chatbot</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f5f5f5;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .chatbot-container {
+            width: 100%;
+            max-width: 500px;
+            height: 100vh;
+            max-height: 700px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .chatbot-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+
+        .chatbot-header h1 {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .chatbot-header p {
+            font-size: 12px;
+            opacity: 0.9;
+            margin-top: 4px;
+        }
+
+        .messages-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .message {
+            display: flex;
+            margin-bottom: 12px;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.user {
+            justify-content: flex-end;
+        }
+
+        .message.bot {
+            justify-content: flex-start;
+        }
+
+        .message-content {
+            max-width: 70%;
+            padding: 12px 16px;
+            border-radius: 12px;
+            word-wrap: break-word;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .message.user .message-content {
+            background: #667eea;
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.bot .message-content {
+            background: #e9ecef;
+            color: #333;
+            border-bottom-left-radius: 4px;
+        }
+
+        .typing-indicator {
+            display: flex;
+            gap: 4px;
+            padding: 12px 16px;
+            background: #e9ecef;
+            border-radius: 12px;
+            width: fit-content;
+        }
+
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #999;
+            animation: typing 1.4s infinite;
+        }
+
+        .typing-dot:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-dot:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes typing {
+            0%, 60%, 100% {
+                opacity: 0.5;
+                transform: translateY(0);
+            }
+            30% {
+                opacity: 1;
+                transform: translateY(-10px);
+            }
+        }
+
+        .input-container {
+            padding: 16px;
+            border-top: 1px solid #e9ecef;
+            display: flex;
+            gap: 8px;
+            flex-shrink: 0;
+            background: white;
+        }
+
+        .input-field {
+            flex: 1;
+            padding: 10px 14px;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            font-size: 14px;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .input-field:focus {
+            border-color: #667eea;
+        }
+
+        .send-button {
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            transition: background 0.2s;
+            flex-shrink: 0;
+        }
+
+        .send-button:hover {
+            background: #5568d3;
+        }
+
+        .send-button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div class="chatbot-container">
+        <div class="chatbot-header">
+            <h1>Support Assistant</h1>
+            <p>Mock Chatbot Demo</p>
+        </div>
+
+        <div class="messages-container" id="messagesContainer"></div>
+
+        <div class="input-container">
+            <input
+                type="text"
+                class="input-field"
+                id="messageInput"
+                placeholder="Type your message..."
+            />
+            <button class="send-button" id="sendButton">➤</button>
+        </div>
+    </div>
+
+    <script>
+        // ===== MOCK RESPONSES =====
+        const mockResponses = {
+            greeting: [
+                "Hello! How can I help you today?",
+                "Hi there! What can I assist you with?",
+                "Welcome! How may I be of service?"
+            ],
+            help: [
+                "I'm here to help! You can ask me about our services, pricing, or general questions.",
+                "Sure! I can help with information about our products, account issues, or general inquiries.",
+                "Of course! Feel free to ask me anything about our company or services."
+            ],
+            pricing: [
+                "Our pricing varies based on your needs. We offer Basic ($10/user/month) and Pro ($20/user/month) plans.",
+                "We have flexible pricing options. Would you like to know more about our Basic or Pro tier?",
+                "Our plans start at $10/user/month. Would you like details about what's included?"
+            ],
+            account: [
+                "For account-related issues, you can manage your settings in your profile dashboard.",
+                "You can update your account information, billing, and preferences in your account settings.",
+                "Account management is available in your user profile. Is there something specific you need help with?"
+            ],
+            features: [
+                "We offer a wide range of features including real-time collaboration, analytics, and integrations.",
+                "Our platform includes advanced reporting, team management, and API access.",
+                "Key features include automation, custom workflows, and comprehensive analytics."
+            ],
+            support: [
+                "You can reach our support team at support@company.com or through the help center.",
+                "Our support team is available 24/7. You can contact us via email or live chat.",
+                "We offer multiple support channels including email, chat, and a comprehensive knowledge base."
+            ],
+            default: [
+                "That's a great question! Could you provide more details?",
+                "I'm not sure I fully understand. Can you rephrase that?",
+                "Interesting! Tell me more about what you're looking for.",
+                "I'd be happy to help! Can you give me a bit more information?"
+            ]
+        };
+
+        // ===== DOM ELEMENTS =====
+        const messagesContainer = document.getElementById('messagesContainer');
+        const messageInput = document.getElementById('messageInput');
+        const sendButton = document.getElementById('sendButton');
+
+        // ===== STATE =====
+        let isWaitingForResponse = false;
+
+        // ===== INITIALIZATION =====
+        function init() {
+            addBotMessage("Hello! I'm a mock support chatbot. How can I help you today?");
+
+            sendButton.addEventListener('click', sendMessage);
+            messageInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter' && !isWaitingForResponse) {
+                    sendMessage();
+                }
+            });
+        }
+
+        // ===== MESSAGE HANDLING =====
+        function addUserMessage(text) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message user';
+            messageDiv.innerHTML = `<div class="message-content">${escapeHtml(text)}</div>`;
+            messagesContainer.appendChild(messageDiv);
+            scrollToBottom();
+        }
+
+        function addBotMessage(text) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message bot';
+            messageDiv.innerHTML = `<div class="message-content">${escapeHtml(text)}</div>`;
+            messagesContainer.appendChild(messageDiv);
+            scrollToBottom();
+        }
+
+        function addTypingIndicator() {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message bot';
+            messageDiv.id = 'typingIndicator';
+            messageDiv.innerHTML = `
+                <div class="typing-indicator">
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                </div>
+            `;
+            messagesContainer.appendChild(messageDiv);
+            scrollToBottom();
+        }
+
+        function removeTypingIndicator() {
+            const indicator = document.getElementById('typingIndicator');
+            if (indicator) {
+                indicator.remove();
+            }
+        }
+
+        function scrollToBottom() {
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ===== MOCK RESPONSE LOGIC =====
+        function getMockResponse(userMessage) {
+            const lowerMessage = userMessage.toLowerCase();
+
+            // Check for keywords and return appropriate response
+            if (lowerMessage.match(/hello|hi|hey|greetings/)) {
+                return getRandomResponse(mockResponses.greeting);
+            }
+            if (lowerMessage.match(/help|assist|support/)) {
+                return getRandomResponse(mockResponses.help);
+            }
+            if (lowerMessage.match(/price|pricing|cost|plan|subscription/)) {
+                return getRandomResponse(mockResponses.pricing);
+            }
+            if (lowerMessage.match(/account|profile|settings|login|password/)) {
+                return getRandomResponse(mockResponses.account);
+            }
+            if (lowerMessage.match(/feature|capability|what can|what do/)) {
+                return getRandomResponse(mockResponses.features);
+            }
+            if (lowerMessage.match(/contact|email|phone|reach|support team/)) {
+                return getRandomResponse(mockResponses.support);
+            }
+
+            // Default response
+            return getRandomResponse(mockResponses.default);
+        }
+
+        function getRandomResponse(responseArray) {
+            return responseArray[Math.floor(Math.random() * responseArray.length)];
+        }
+
+        // ===== MESSAGE SENDING =====
+        function sendMessage() {
+            const userText = messageInput.value.trim();
+            if (!userText || isWaitingForResponse) return;
+
+            // Clear input
+            messageInput.value = '';
+
+            // Add user message to UI
+            addUserMessage(userText);
+
+            // Show typing indicator
+            addTypingIndicator();
+            isWaitingForResponse = true;
+            sendButton.disabled = true;
+            messageInput.disabled = true;
+
+            // Simulate response delay (500-1500ms)
+            const delay = Math.random() * 1000 + 500;
+            setTimeout(() => {
+                removeTypingIndicator();
+                const response = getMockResponse(userText);
+                addBotMessage(response);
+
+                isWaitingForResponse = false;
+                sendButton.disabled = false;
+                messageInput.disabled = false;
+                messageInput.focus();
+            }, delay);
+        }
+
+        // Start the chatbot
+        init();
+    </script>
+</body>
+</html>
